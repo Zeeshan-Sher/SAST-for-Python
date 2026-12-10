@@ -14,6 +14,7 @@ import SecurityScoreCard from "@/components/SecurityScoreCard";
 import RiskLevelCard from "@/components/RiskLevelCard";
 import ExplanationPanel from "@/components/ExplanationPanel";
 import RecommendationsPanel from "@/components/RecommendationsPanel";
+import { type Language } from "@shared/languages";
 
 interface ScanResult {
   scanId: number;
@@ -30,7 +31,27 @@ interface ScanResult {
     description: string;
     recommendation: string;
   }>;
+  language:Language
+  // language: "python" | "java";
 }
+
+// Supported languages and their file extensions
+const SUPPORTED_LANGUAGES = {
+  ".py": "python",
+  ".java": "java",
+  ".js":"javascript"
+} as const;
+
+// type Language = (typeof SUPPORTED_LANGUAGES)[keyof typeof SUPPORTED_LANGUAGES];
+
+const getLanguage = (name: string): Language | null => {
+  const lower = name.toLowerCase();
+  const ext = (Object.keys(SUPPORTED_LANGUAGES) as Array<keyof typeof SUPPORTED_LANGUAGES>)
+    .find((e) => lower.endsWith(e));
+  return ext ? SUPPORTED_LANGUAGES[ext] : null;
+};
+
+
 
 export default function Scanner() {
   const { user, isAuthenticated } = useAuth();
@@ -40,6 +61,7 @@ export default function Scanner() {
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
   const [selectedVulnerability, setSelectedVulnerability] = useState<number | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [language, setLanguage] = useState<Language | null>(null); // Current language of the uploaded code
 
   const analyzeMutation = trpc.scan.analyze.useMutation({
     onSuccess: (result) => {
@@ -66,17 +88,38 @@ export default function Scanner() {
     );
   }
 
+  // const handleFileSelect = (file: File) => {
+  //   if (!file.name.endsWith(".py")) {
+  //     toast.error("Please select a Python (.py) file");
+  //     return;
+  //   }
+
+  //   const reader = new FileReader();
+  //   reader.onload = (e) => {
+  //     const content = e.target?.result as string;
+  //     setUploadedCode(content);
+  //     setFileName(file.name);
+  //     setScanResult(null);
+  //   };
+  //   reader.onerror = () => {
+  //     toast.error("Failed to read file");
+  //   };
+  //   reader.readAsText(file);
+  // };
+
   const handleFileSelect = (file: File) => {
-    if (!file.name.endsWith(".py")) {
-      toast.error("Please select a Python (.py) file");
+    const detected = getLanguage(file.name);
+    if (!detected) {
+      toast.error("Please select a Python (.py) Java (.java) or JavaScript (.js) file");
       return;
     }
-
+  
     const reader = new FileReader();
     reader.onload = (e) => {
       const content = e.target?.result as string;
       setUploadedCode(content);
       setFileName(file.name);
+      setLanguage(detected);
       setScanResult(null);
     };
     reader.onerror = () => {
@@ -84,6 +127,9 @@ export default function Scanner() {
     };
     reader.readAsText(file);
   };
+
+
+
 
   const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -116,10 +162,18 @@ export default function Scanner() {
       return;
     }
 
+    // analyzeMutation.mutate({
+    //   fileName,
+    //   sourceCode: uploadedCode,
+    // });
+
     analyzeMutation.mutate({
       fileName,
       sourceCode: uploadedCode,
+      language: language ?? "python",
+      // language: language ?? "python" as "python" | "java"
     });
+    
   };
 
   const getRiskColor = (level: string) => {
@@ -144,9 +198,9 @@ export default function Scanner() {
         <div className="mb-8">
           <div className="flex items-center gap-3 mb-2">
             <AlertTriangle className="w-8 h-8 text-red-500" />
-            <h1 className="text-3xl font-bold text-white">Python Security Scanner</h1>
+            <h1 className="text-3xl font-bold text-white">Code Security Scanner</h1>
           </div>
-          <p className="text-slate-400">Analyze Python code for common security vulnerabilities</p>
+          <p className="text-slate-400">Analyze Python, Java and JavaScript code for common security vulnerabilities</p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -155,8 +209,8 @@ export default function Scanner() {
             {/* Upload Area */}
             <Card className="border-slate-700 bg-slate-800/50">
               <CardHeader>
-                <CardTitle className="text-white">Upload Python File</CardTitle>
-                <CardDescription>Drag and drop or click to select a .py file</CardDescription>
+                <CardTitle className="text-white">Upload Source File</CardTitle>
+                <CardDescription>Drag and drop or click to select a .py .java or .js file</CardDescription>
               </CardHeader>
               <CardContent>
                 <div
@@ -171,12 +225,13 @@ export default function Scanner() {
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <Upload className="w-12 h-12 mx-auto mb-4 text-slate-400" />
-                  <p className="text-white font-medium mb-2">Drop your Python file here</p>
+                  <p className="text-white font-medium mb-2">Drop your source file here</p>
                   <p className="text-slate-400 text-sm">or click to browse</p>
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept=".py"
+                    // accept=".py"
+                    accept=".py,.java,.js"
                     onChange={handleFileInputChange}
                     className="hidden"
                   />
@@ -262,8 +317,8 @@ export default function Scanner() {
                 </CardHeader>
                 <CardContent>
                   <p className="text-slate-400 text-sm">
-                    Upload a Python file and click "Analyze Code" to get started.
-                  </p>
+                      Upload a Python, Java or JavaScript file and click "Analyze Code" to get started.
+                    </p>
                 </CardContent>
               </Card>
             )}
@@ -275,13 +330,13 @@ export default function Scanner() {
           <div className="mt-8 space-y-6">
             <Tabs defaultValue="vulnerabilities" className="w-full">
               <TabsList className="grid w-full grid-cols-3 bg-slate-800 border border-slate-700">
-                <TabsTrigger value="vulnerabilities" className="text-white">
+                <TabsTrigger value="vulnerabilities" className="text-white data-[state=active]:text-slate-900">
                   Vulnerabilities
                 </TabsTrigger>
-                <TabsTrigger value="explanation" className="text-white">
+                <TabsTrigger value="explanation" className="text-white data-[state=active]:text-slate-900">
                   Explanation
                 </TabsTrigger>
-                <TabsTrigger value="recommendations" className="text-white">
+                <TabsTrigger value="recommendations" className="text-white data-[state=active]:text-slate-900">
                   Recommendations
                 </TabsTrigger>
               </TabsList>
@@ -298,6 +353,8 @@ export default function Scanner() {
                 {selectedVulnerability !== null && scanResult.vulnerabilities[selectedVulnerability] ? (
                   <ExplanationPanel
                     vulnerability={scanResult.vulnerabilities[selectedVulnerability]}
+                    // language={scanResult.language/}
+                    language={scanResult.language ?? language ?? "python"}
                   />
                 ) : (
                   <Alert className="border-slate-700 bg-slate-800/50">
@@ -313,6 +370,8 @@ export default function Scanner() {
                 {selectedVulnerability !== null && scanResult.vulnerabilities[selectedVulnerability] ? (
                   <RecommendationsPanel
                     vulnerability={scanResult.vulnerabilities[selectedVulnerability]}
+                    // language={scanResult.language}
+                    language={scanResult.language ?? language ?? "python"}
                   />
                 ) : (
                   <Alert className="border-slate-700 bg-slate-800/50">

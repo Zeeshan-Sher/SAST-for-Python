@@ -1,3 +1,12 @@
+# Code Security Scanner (Python, Java, JavaScript)
+
+Upload a source file and the scanner reports vulnerabilities (SQL injection, command
+injection, hardcoded secrets, weak crypto, XSS and more). For each finding you can
+open an AI explanation and AI remediation advice that cites OWASP and CWE sources.
+If the AI is unavailable, the scanner's built-in recommendation is shown instead.
+
+Built on the Manus web template: React 19, Tailwind 4, Express 4, tRPC 11.
+
 # Web App Template (tRPC + Manus Auth + Database)
 
 This template gives you a React 19 + Tailwind 4 + Express 4 + tRPC 11 stack with Manus OAuth already wired. Procedures are your contracts, types flow end to end, and authentication "just works".
@@ -35,6 +44,12 @@ server/routers.ts → tRPC procedures (auth + features)
 client/src/App.tsx → Routes wiring & layout shells
 client/src/lib/trpc.ts → tRPC client binding
 client/src/pages/ → Feature UI that calls trpc hooks
+server/scanner.ts → Rule-based scanners (Python, Java, JavaScript)
+server/rag/ → RAG pipeline (chunker, embeddings, index, retrieve, prompt, eval)
+server/knowledge/ → OWASP / CWE source documents (.md)
+server/rag-data/index-500.json → Generated embedding index
+client/src/components/Sources.tsx → Clickable sources list
+client/src/components/ExplanationPanel.tsx, RecommendationsPanel.tsx → AI panels
 ```
 
 Framework plumbing (OAuth, context, Vite bridge) lives under `server/_core`.
@@ -916,6 +931,54 @@ describe("auth.logout", () => {
 });
 ```
 ---
+
+
+
+## RAG pipeline (AI explanations with sources)
+
+The "Get AI explanation" and "Get AI recommendation" buttons answer from a small
+knowledge base of OWASP cheat sheets and CWE pages and cite their sources. If nothing
+relevant is found, or the AI fails, the scanner's built-in text is shown.
+
+### How it works
+1. `server/knowledge/*.md`: source documents, each with a header (source, url, licence, topic, language) ending in `---`.
+2. `chunker.ts`: splits by headings, then by size (500 words, 10% overlap).
+3. `embeddings.ts`: Gemini embeddings (`gemini-embedding-2`) with timeout, retry, batching.
+4. `buildIndex.ts`: builds `server/rag-data/index-500.json`. Unchanged chunks are reused, so a rebuild only embeds new text.
+5. `retrieve.ts`: cosine similarity search (written from scratch), top 6 chunks.
+6. `prompt.ts`: answer only from the context, cite as [1], [2].
+7. `ragAnswer.ts`: if the best score is below 0.71 the LLM is skipped and "No matching guidance found" is returned. Only cited sources are shown.
+8. `routers.ts`: `explainVulnerability` and `generateRecommendations` return `{ explanation, sources, fallback }`.
+
+### Setup
+Add `GEMINI_API_KEY` (from Google AI Studio) to `.env`, then run `pnpm rag:index`.
+
+### Commands
+| Command | What it does |
+|---|---|
+| `pnpm rag:index` | Build or update the index |
+| `pnpm rag:search` | Test retrieval on 5 questions |
+| `pnpm rag:explain` | Full cited answer in the terminal |
+| `pnpm rag:notfound` | Off-topic questions must return "not found" |
+| `pnpm rag:threshold` | Scores for every scanner finding type |
+| `pnpm rag:eval` | Evaluation on `testset.json` (rows go to `rag/results.md`) |
+
+### Results
+| Change | Score |
+|---|---|
+| Baseline (threshold 0.5) | 20/25 |
+| Threshold 0.71 | 25/25 |
+| Type + language + description in the query | margin 0.018 to 0.049 |
+| Added documents (33 questions) | 33/33 |
+| Held-out set (5 unseen questions) | 5/5 |
+
+### Known limits
+- The knowledge base covers 12 topics; anything else returns "No matching guidance found".
+- A security-sounding question outside the knowledge base (for example SSRF) scores 0.704, close to the 0.71 threshold.
+- Free-tier Gemini embeddings allow 1000 requests per day, which is why the index is cached.
+
+---
+
 
 ## Common Pitfalls
 

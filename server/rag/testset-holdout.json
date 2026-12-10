@@ -1,0 +1,7 @@
+[
+    { "id": 101, "question": "Is it safe to leave Flask debug mode on in production?", "expectedTopic": "insecure-configuration", "answerable": true },
+    { "id": 102, "question": "What can happen if I run eval on text typed by a user?", "expectedTopic": "code-injection", "answerable": true },
+    { "id": 103, "question": "Is MD5 good enough for hashing passwords?", "expectedTopic": "weak-cryptography", "answerable": true },
+    { "id": 104, "question": "How do I configure rate limiting in nginx?", "expectedTopic": null, "answerable": false },
+    { "id": 105, "question": "What is a good gaming laptop for students?", "expectedTopic": null, "answerable": false }
+  ]

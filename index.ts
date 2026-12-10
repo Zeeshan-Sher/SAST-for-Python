@@ -2,9 +2,12 @@ import "dotenv/config";
 import express from "express";
 import { createServer } from "http";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
-import { appRouter } from "../routers";
-import { createContext } from "./context";
-import { serveStatic, setupVite } from "./vite";
+import { appRouter } from "./server/routers";
+import { createContext } from "./server/_core/context";
+import { serveStatic, setupVite } from "./server/_core/vite";
+
+import dns from "node:dns";
+dns.setDefaultResultOrder("ipv4first");
 
 async function startServer() {
   const app = express();

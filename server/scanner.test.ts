@@ -257,3 +257,26 @@ line3 = "safe"
     });
   });
 });
+
+describe("extra python rules", () => {
+  it("detects pickle.loads", () => {
+    const r = scanPythonCode('data = pickle.loads(request.data)');
+    expect(r.vulnerabilities.some(v => v.type === "Insecure Deserialization")).toBe(true);
+  });
+  it("detects md5", () => {
+    const r = scanPythonCode('h = hashlib.md5(p.encode()).hexdigest()');
+    expect(r.vulnerabilities.some(v => v.type === "Weak Cryptography")).toBe(true);
+  });
+  it("detects random.randint", () => {
+    const r = scanPythonCode('token = random.randint(0, 999999)');
+    expect(r.vulnerabilities.some(v => v.type === "Insecure Randomness")).toBe(true);
+  });
+  it("detects open() with request data", () => {
+    const r = scanPythonCode('open("/var/data/" + request.args.get("f")).read()');
+    expect(r.vulnerabilities.some(v => v.type === "Path Traversal")).toBe(true);
+  });
+  it("ignores safe code", () => {
+    const r = scanPythonCode('import secrets\ntoken = secrets.token_hex(16)\ndata = yaml.safe_load(text)');
+    expect(r.vulnerabilities.length).toBe(0);
+  });
+});

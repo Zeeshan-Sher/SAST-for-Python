@@ -1,0 +1,50 @@
+[
+  { "id": 1,  "question": "How do I prevent SQL injection in Java?", "expectedTopic": "sql-injection", "answerable": true },
+  { "id": 2,  "question": "Why are prepared statements safer than string concatenation for database queries?", "expectedTopic": "sql-injection", "answerable": true },
+  { "id": 3,  "question": "Can I parameterize table names or column names in an SQL query?", "expectedTopic": "sql-injection", "answerable": true },
+
+  { "id": 4,  "question": "How do I stop OS command injection when running shell commands from my app?", "expectedTopic": "command-injection", "answerable": true },
+  { "id": 5,  "question": "Why is passing user input to a shell with string concatenation dangerous?", "expectedTopic": "command-injection", "answerable": true },
+
+  { "id": 6,  "question": "How can I stop XSS in user comments on my website?", "expectedTopic": "xss", "answerable": true },
+  { "id": 7,  "question": "What is output encoding and when should I use it to prevent cross-site scripting?", "expectedTopic": "xss", "answerable": true },
+  { "id": 8,  "question": "What is the difference between stored and reflected XSS?", "expectedTopic": "xss", "answerable": true },
+
+  { "id": 9,  "question": "What is path traversal and how does it work?", "expectedTopic": "path-traversal", "answerable": true },
+  { "id": 10, "question": "How do I validate user-supplied file names to avoid reading files outside the intended folder?", "expectedTopic": "path-traversal", "answerable": true },
+
+  { "id": 11, "question": "Why is deserializing untrusted data dangerous?", "expectedTopic": "insecure-deserialization", "answerable": true },
+  { "id": 12, "question": "How can I safely handle serialized objects coming from users?", "expectedTopic": "insecure-deserialization", "answerable": true },
+
+  { "id": 13, "question": "Which encryption algorithms are considered weak and should be avoided?", "expectedTopic": "weak-cryptography", "answerable": true },
+  { "id": 14, "question": "How should I store passwords securely?", "expectedTopic": "weak-cryptography", "answerable": true },
+
+  { "id": 15, "question": "Why shouldn't I use a normal random number generator to create security tokens?", "expectedTopic": "insecure-randomness", "answerable": true },
+  { "id": 16, "question": "What makes a random number generator predictable and how does that become a vulnerability?", "expectedTopic": "insecure-randomness", "answerable": true },
+
+  { "id": 17, "question": "Why shouldn't I hardcode API keys in source code?", "expectedTopic": "hardcoded-secrets", "answerable": true },
+  { "id": 18, "question": "How should secrets like database passwords be managed and rotated?", "expectedTopic": "hardcoded-secrets", "answerable": true },
+
+  { "id": 19, "question": "What is prototype pollution in JavaScript?", "expectedTopic": "prototype-pollution", "answerable": true },
+  { "id": 20, "question": "How do I prevent prototype pollution when merging objects?", "expectedTopic": "prototype-pollution", "answerable": true },
+
+  { "id": 21, "question": "How do I protect my app against CSRF attacks?", "expectedTopic": "csrf", "answerable": true },
+  { "id": 22, "question": "How do I prevent server-side request forgery (SSRF)?", "expectedTopic": "ssrf", "answerable": true },
+  { "id": 23, "question": "What is clickjacking and which headers stop it?", "expectedTopic": "clickjacking", "answerable": true },
+  { "id": 24, "question": "Best biryani recipe in Karachi", "expectedTopic": null, "answerable": false },
+  { "id": 25, "question": "Who won the cricket world cup?", "expectedTopic": null, "answerable": false },
+
+  { "id": 26, "question": "Why is calling eval on user input dangerous?", "expectedTopic": "code-injection", "answerable": true },
+  { "id": 27, "question": "How do I avoid code injection when I need to evaluate dynamic expressions?", "expectedTopic": "code-injection", "answerable": true },
+  { "id": 28, "question": "What is the general approach to preventing injection attacks across different interpreters?", "expectedTopic": "code-injection", "answerable": true },
+  { "id": 29, "question": "Why is leaving debug code enabled in production a security risk?", "expectedTopic": "insecure-configuration", "answerable": true },
+  { "id": 30, "question": "What can an attacker do with an exposed debugger or debug mode?", "expectedTopic": "insecure-configuration", "answerable": true },
+
+  { "id": 31, "question": "What is Kubernetes and how does it work?", "expectedTopic": null, "answerable": false },
+  { "id": 32, "question": "Best laptop under 100k rupees", "expectedTopic": null, "answerable": false },
+  { "id": 33, "question": "Explain quantum computing in simple words", "expectedTopic": null, "answerable": false },
+
+  { "id": 34, "question": "What is the difference between TCP and UDP?", "expectedTopic": null, "answerable": false },
+  { "id": 35, "question": "How do I configure a firewall on Ubuntu?", "expectedTopic": null, "answerable": false },
+  { "id": 36, "question": "What is the best way to learn guitar quickly?", "expectedTopic": null, "answerable": false }
+]
