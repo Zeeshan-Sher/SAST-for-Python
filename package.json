@@ -6,7 +6,14 @@
   "scripts": {
     "dev": "cross-env NODE_ENV=development tsx watch server/_core/index.ts",
     "build": "vite build && esbuild server/_core/index.ts --platform=node --packages=external --bundle --format=esm --outdir=dist",
-    "start": "NODE_ENV=production node dist/index.js",
+    "start": "cross-env NODE_ENV=production node dist/index.js",
+    "rag:index": "tsx server/rag/buildIndex.ts",
+    "rag:search": "tsx server/rag/retrieveCheck.ts",
+    "rag:explain": "tsx server/rag/explainCheck.ts",
+    "rag:notfound": "tsx server/rag/notFoundCheck.ts",
+    "rag:eval": "tsx server/rag/eval.ts",
+    "rag:threshold": "tsx server/rag/thresholdCheck.ts",
+    "rag:rec": "tsx server/rag/recCheck.ts",
     "check": "tsc --noEmit",
     "format": "prettier --write .",
     "test": "vitest run",
@@ -111,6 +118,12 @@
     },
     "overrides": {
       "tailwindcss>nanoid": "3.3.7"
-    }
+    },
+    "ignoredBuiltDependencies": [
+      "esbuild"
+    ],
+    "onlyBuiltDependencies": [
+      "@tailwindcss/oxide"
+    ]
   }
 }

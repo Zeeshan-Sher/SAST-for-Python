@@ -1,18 +1,22 @@
+// server/routers.ts
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
 import { z } from "zod";
-import { scanPythonCode } from "./scanner";
-import { invokeLLM } from "./_core/llm";
+import { scanCode } from "./scanner";
+import { LANGUAGES } from "@shared/languages";
+import { ragAnswer } from "./rag/ragAnswer";
 
 // In-memory storage for scans (replace with database in production)
 const scansStore = new Map();
 const vulnerabilitiesStore = new Map();
 let scanIdCounter = 1;
+const languageSchema = z.enum(LANGUAGES).default("python");
 
 export const appRouter = router({
   system: systemRouter,
+
   auth: router({
     me: publicProcedure.query(opts => {
       if (opts.ctx.user) return opts.ctx.user;
@@ -43,18 +47,20 @@ export const appRouter = router({
    */
   scan: router({
     /**
-     * Analyze Python code for vulnerabilities
+     * Analyze code for vulnerabilities
      */
     analyze: publicProcedure
       .input(
         z.object({
           fileName: z.string().min(1),
           sourceCode: z.string().min(1),
+          language: languageSchema,
         })
       )
       .mutation(async ({ ctx, input }) => {
         // Run static analysis
-        const scanResult = scanPythonCode(input.sourceCode);
+        // const scanResult = scanPythonCode(input.sourceCode);
+        const scanResult = scanCode(input.sourceCode, input.language);
 
         // Store scan in memory
         const scanId = scanIdCounter++;
@@ -72,7 +78,7 @@ export const appRouter = router({
         scansStore.set(scanId, codeScan);
 
         // Store vulnerabilities
-        const vulnRecords = scanResult.vulnerabilities.map((v) => ({
+        const vulnRecords = scanResult.vulnerabilities.map(v => ({
           id: Math.random(),
           scanId: scanId,
           type: v.type,
@@ -93,6 +99,7 @@ export const appRouter = router({
           riskLevel: codeScan.riskLevel,
           vulnerabilityCount: codeScan.vulnerabilityCount,
           vulnerabilities: scanResult.vulnerabilities,
+          language: input.language,
         };
       }),
 
@@ -127,51 +134,48 @@ export const appRouter = router({
     }),
 
     /**
-     * Generate AI explanation for a vulnerability
+     * Generate AI explanation for a vulnerability (RAG)
      */
     explainVulnerability: publicProcedure
       .input(
         z.object({
           type: z.string(),
-          codeSnippet: z.string(),
-          description: z.string(),
+          codeSnippet: z.string().optional(),
+          description: z.string().optional(),
+          language: z.enum(LANGUAGES),
         })
       )
       .mutation(async ({ input }) => {
+        const builtIn =
+          input.description ?? "No explanation available for this finding.";
         try {
-          const response = await invokeLLM({
-            model: "gemini-3.5-flash",
-            messages: [
-              {
-                role: "system",
-                content:
-                  "You are a security expert explaining Python code vulnerabilities to developers. Provide clear, concise explanations of the security risk and why it matters.",
-              },
-              {
-                role: "user",
-                content: `Explain this ${input.type} vulnerability in Python code:\n\nCode:\n${input.codeSnippet}\n\nInitial description: ${input.description}\n\nProvide a detailed explanation of the vulnerability, the security risk, and why this pattern is dangerous.`,
-              },
-            ],
+          const question =
+            `Explain the "${input.type}" vulnerability in this ${input.language} code: what the risk is, why this pattern is dangerous, and how to fix it.` +
+            (input.description ? `\n\nInitial finding: ${input.description}` : "") +
+            (input.codeSnippet ? `\n\nCode:\n${input.codeSnippet}` : "");
+
+          const r = await ragAnswer({
+            searchQuery: `${input.type} ${input.language} ${(input.description ?? "").slice(0, 150)} vulnerability prevention`,
+            question,
+            language: input.language,
           });
 
-          const content = response.choices[0]?.message.content;
+          if (!r.found) {
+            return { explanation: builtIn, sources: [], fallback: true };
+          }
           return {
-            explanation:
-              typeof content === "string"
-                ? content
-                : "Unable to generate explanation",
+            explanation: r.explanation,
+            sources: r.sources,
+            fallback: false,
           };
         } catch (error: any) {
           console.error("Failed to generate explanation:", error);
-          return {
-            explanation:
-              `AI Error: ${error?.message || "Unknown error"}. Check your .env credentials.`,
-          };
+          return { explanation: builtIn, sources: [], fallback: true };
         }
       }),
 
     /**
-     * Generate remediation recommendations for a vulnerability
+     * Generate remediation recommendations for a vulnerability (RAG)
      */
     generateRecommendations: publicProcedure
       .input(
@@ -179,38 +183,37 @@ export const appRouter = router({
           type: z.string(),
           codeSnippet: z.string(),
           recommendation: z.string(),
+          language: z.enum(LANGUAGES),
         })
       )
       .mutation(async ({ input }) => {
+        const builtIn = input.recommendation;
         try {
-          const response = await invokeLLM({
-            model: "gemini-3.5-flash",
-            messages: [
-              {
-                role: "system",
-                content:
-                  "You are a Python security expert. Provide practical, code-focused remediation advice for security vulnerabilities. Include specific Python code examples.",
-              },
-              {
-                role: "user",
-                content: `Provide detailed remediation steps for this ${input.type} vulnerability:\n\nVulnerable code:\n${input.codeSnippet}\n\nInitial recommendation: ${input.recommendation}\n\nProvide step-by-step remediation advice with specific Python code examples showing the secure approach.`,
-              },
-            ],
+          const question =
+            `Provide step-by-step remediation for the "${input.type}" vulnerability in this ${input.language} code.` +
+            `\n\nVulnerable code:\n${input.codeSnippet}` +
+            `\n\nInitial recommendation: ${input.recommendation}`;
+
+          const r = await ragAnswer({
+            // searchQuery: `${input.type} ${input.language} how to fix remediation`,
+            searchQuery: `${input.type} ${input.language} ${input.recommendation.slice(0, 150)} how to fix remediation`,
+            question,
+            language: input.language,
+            system:
+              "You are a security expert. Provide practical, code-focused remediation advice. Follow the rules in the user message exactly.",
           });
 
-          const content = response.choices[0]?.message.content;
+          if (!r.found) {
+            return { recommendations: builtIn, sources: [], fallback: true };
+          }
           return {
-            recommendations:
-              typeof content === "string"
-                ? content
-                : "Unable to generate recommendations",
+            recommendations: r.explanation,
+            sources: r.sources,
+            fallback: false,
           };
         } catch (error: any) {
           console.error("Failed to generate recommendations:", error);
-          return {
-            recommendations:
-              `AI Error: ${error?.message || "Unknown error"}. Check your .env credentials.`,
-          };
+          return { recommendations: builtIn, sources: [], fallback: true };
         }
       }),
   }),

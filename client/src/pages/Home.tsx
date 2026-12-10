@@ -17,10 +17,10 @@ export default function Home() {
           <div className="text-center mb-12">
             <div className="flex items-center justify-center gap-3 mb-4">
               <AlertTriangle className="w-10 h-10 text-red-500" />
-              <h1 className="text-4xl font-bold text-white">Python Security Scanner</h1>
+              <h1 className="text-4xl font-bold text-white">Code Security Scanner</h1>
             </div>
             <p className="text-slate-400 text-lg">
-              Analyze your Python code for security vulnerabilities instantly
+              Analyze your Python, Java and Javascript code for security vulnerabilities instantly
             </p>
           </div>
 
@@ -35,7 +35,7 @@ export default function Home() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <p className="text-slate-300">
-                  Welcome! Get started by uploading a Python file to scan for security vulnerabilities.
+                  Welcome! Get started by uploading a Python, Java or Javascript file to scan for security vulnerabilities.
                 </p>
                 <Button
                   onClick={() => navigate("/scanner")}
@@ -104,15 +104,15 @@ export default function Home() {
         <CardHeader>
           <div className="flex items-center gap-3 mb-4">
             <AlertTriangle className="w-8 h-8 text-red-500" />
-            <CardTitle className="text-white text-2xl">Python Security Scanner</CardTitle>
+            <CardTitle className="text-white text-2xl">Code Security Scanner</CardTitle>
           </div>
           <CardDescription className="text-slate-400">
-            Analyze your Python code for security vulnerabilities
+            Analyze your Python, Java and Javascript code for security vulnerabilities
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-slate-300">
-            Sign in to start scanning your Python files for security issues.
+            Sign in to start scanning your Python, Java and Javascript files for security issues.
           </p>
           <Button
             onClick={() => window.location.href = getLoginUrl()}

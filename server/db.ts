@@ -1,7 +1,7 @@
 // Simplified database module for Vercel deployment
 // Uses in-memory storage instead of actual database
 
-import type { User } from "../../drizzle/schema";
+import type { User } from "../drizzle/schema";
 
 // In-memory storage
 const users = new Map<number, User>();

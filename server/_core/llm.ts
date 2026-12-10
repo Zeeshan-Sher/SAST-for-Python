@@ -210,14 +210,21 @@ const normalizeToolChoice = (
   return toolChoice;
 };
 
+// const resolveApiUrl = () =>
+//   ENV.forgeApiUrl && ENV.forgeApiUrl.trim().length > 0
+//     ? `${ENV.forgeApiUrl.replace(/\/$/, "")}/v1/chat/completions`
+//     : "https://forge.manus.im/v1/chat/completions";
+
 const resolveApiUrl = () =>
   ENV.forgeApiUrl && ENV.forgeApiUrl.trim().length > 0
-    ? `${ENV.forgeApiUrl.replace(/\/$/, "")}/v1/chat/completions`
+    ? `${ENV.forgeApiUrl.replace(/\/$/, "")}/chat/completions`
     : "https://forge.manus.im/v1/chat/completions";
+
 
 const assertApiKey = () => {
   if (!ENV.forgeApiKey) {
-    throw new Error("OPENAI_API_KEY is not configured");
+    // throw new Error("OPENAI_API_KEY is not configured");
+    throw new Error("BUILT_IN_FORGE_API_KEY is not configured");
   }
 };
 
@@ -297,7 +304,7 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
     payload.tool_choice = normalizedToolChoice;
   }
 
-  payload.max_tokens = 32768
+  payload.max_tokens = 8192
   
 
   const normalizedResponseFormat = normalizeResponseFormat({
@@ -311,21 +318,83 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
     payload.response_format = normalizedResponseFormat;
   }
 
-  const response = await fetch(resolveApiUrl(), {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${ENV.forgeApiKey}`,
-    },
-    body: JSON.stringify(payload),
-  });
+  // const response = await fetch(resolveApiUrl(), {
+  //   method: "POST",
+  //   headers: {
+  //     "content-type": "application/json",
+  //     authorization: `Bearer ${ENV.forgeApiKey}`,
+  //   },
+  //   body: JSON.stringify(payload),
+  // });
 
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(
-      `LLM invoke failed: ${response.status} ${response.statusText} – ${errorText}`
-    );
+  // if (!response.ok) {
+  //   const errorText = await response.text();
+  //   throw new Error(
+  //     `LLM invoke failed: ${response.status} ${response.statusText} – ${errorText}`
+  //   );
+  // }
+
+  // const models = [
+  //   params.model ?? "gemini-flash-latest",
+  //   "gemini-2.5-flash-lite",
+  // ];
+
+  const models = [
+    params.model ?? "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
+  ];
+
+
+  let lastError = "";
+  for (const model of models) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      // const response = await fetch(resolveApiUrl(), {
+      //   method: "POST",
+      //   headers: {
+      //     "content-type": "application/json",
+      //     authorization: `Bearer ${ENV.forgeApiKey}`,
+      //   },
+      //   body: JSON.stringify({ ...payload, model }),
+      // });
+
+      let response: Response;
+      try {
+        response = await fetch(resolveApiUrl(), {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            authorization: `Bearer ${ENV.forgeApiKey}`,
+          },
+          body: JSON.stringify({ ...payload, model }),
+          signal: AbortSignal.timeout(30000), // give up after 30s instead of hanging
+        });
+      } catch (err) {
+        // network error (ECONNRESET, timeout, DNS...): wait and retry
+        lastError = `network error: ${(err as Error).message}`;
+        await new Promise(r => setTimeout(r, 1000 * 2 ** attempt));
+        continue;
+      }
+
+      if (response.ok) {
+        return (await response.json()) as InvokeResult;
+      }
+
+      const errorText = await response.text();
+      lastError = `${response.status} ${response.statusText} – ${errorText}`;
+
+      // Retry only temporary errors; fail fast on key/URL/model mistakes
+      if (response.status === 404) break; // model unavailable, try next model
+      if (![429, 500, 503].includes(response.status)) {
+        throw new Error(`LLM invoke failed: ${lastError}`);
+      }
+      // if (![429, 500, 503].includes(response.status)) {
+      //   throw new Error(`LLM invoke failed: ${lastError}`);
+      // }
+      // await new Promise(r => setTimeout(r, 1000 * 2 ** attempt));
+    }
   }
+  throw new Error(`LLM invoke failed after retries: ${lastError}`);
 
-  return (await response.json()) as InvokeResult;
+
+  // return (await response.json()) as InvokeResult;
 }
